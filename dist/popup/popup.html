@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universal Web Crawler</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>🕷 Web Crawler</h1>
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="crawl">Crawl</button>
+        <button class="tab-btn" data-tab="results">Results</button>
+        <button class="tab-btn" data-tab="settings">Settings</button>
+      </nav>
+    </header>
+
+    <!-- TAB: CRAWL -->
+    <div id="tab-crawl" class="tab-content active">
+      <div class="form-group">
+        <label>Recipe</label>
+        <select id="recipe-select">
+          <option value="">-- No matching recipe --</option>
+        </select>
+        <span id="recipe-match-badge" class="badge"></span>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>From page</label>
+          <input type="number" id="page-from" value="1" min="1" />
+        </div>
+        <div class="form-group">
+          <label>To page</label>
+          <input type="number" id="page-to" value="10" min="1" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Delay between pages (ms)</label>
+        <input type="number" id="delay-ms" value="1500" min="500" />
+      </div>
+
+      <div class="actions">
+        <button id="btn-start" class="btn btn-primary">▶ Start Crawl</button>
+        <button id="btn-stop" class="btn btn-danger" disabled>■ Stop</button>
+      </div>
+
+      <div id="progress-section" class="hidden">
+        <div class="progress-header">
+          <span id="progress-label">Page 0/0</span>
+          <span id="items-count">0 items</span>
+        </div>
+        <div class="progress-bar">
+          <div id="progress-fill" style="width: 0%"></div>
+        </div>
+        <div id="log-container">
+          <div class="log-title">Live Log</div>
+          <div id="log-entries"></div>
+        </div>
+        <div class="preview-title">Latest Item</div>
+        <pre id="latest-item-preview" class="json-preview">—</pre>
+      </div>
+    </div>
+
+    <!-- TAB: RESULTS -->
+    <div id="tab-results" class="tab-content hidden">
+      <div class="results-header">
+        <span id="total-count">0 items collected</span>
+        <button id="btn-export" class="btn btn-primary btn-sm">Export JSON</button>
+        <button id="btn-clear" class="btn btn-danger btn-sm">Clear</button>
+      </div>
+      <div id="results-list"></div>
+    </div>
+
+    <!-- TAB: SETTINGS -->
+    <div id="tab-settings" class="tab-content hidden">
+      <div class="form-group">
+        <label>Gemini Model</label>
+        <select id="model-select">
+          <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+          <option value="gemini-3.0-flash">gemini-3.0-flash</option>
+          <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+          <option value="gemini-1.5-pro">gemini-1.5-pro</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>API Keys (one per line for rotation)</label>
+        <div id="api-keys-list"></div>
+        <button id="btn-add-key" class="btn btn-secondary btn-sm">+ Add Key</button>
+      </div>
+      <button id="btn-save-settings" class="btn btn-primary">Save Settings</button>
+      <div id="settings-msg" class="msg hidden"></div>
+
+      <div class="settings-section-title">Extraction Highlight</div>
+      <div class="highlight-config">
+        <div class="form-group">
+          <label>Effect</label>
+          <div class="effect-pills" id="effect-pills">
+            <button class="effect-pill active" data-effect="glow">✦ Glow</button>
+            <button class="effect-pill" data-effect="pulse">◎ Pulse</button>
+            <button class="effect-pill" data-effect="scan">⌇ Scan</button>
+            <button class="effect-pill" data-effect="solid">▣ Solid</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Color</label>
+            <div class="color-row">
+              <input type="color" id="highlight-color" value="#3b82f6" />
+              <div class="color-swatches" id="color-swatches">
+                <button class="swatch active" data-color="#3b82f6" style="background:#3b82f6" title="Blue"></button>
+                <button class="swatch" data-color="#10b981" style="background:#10b981" title="Green"></button>
+                <button class="swatch" data-color="#f59e0b" style="background:#f59e0b" title="Amber"></button>
+                <button class="swatch" data-color="#ef4444" style="background:#ef4444" title="Red"></button>
+                <button class="swatch" data-color="#8b5cf6" style="background:#8b5cf6" title="Purple"></button>
+                <button class="swatch" data-color="#06b6d4" style="background:#06b6d4" title="Cyan"></button>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Opacity</label>
+            <input type="range" id="highlight-opacity" min="0.05" max="0.5" step="0.01" value="0.12" />
+            <span id="highlight-opacity-val" class="range-val">12%</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Label Position</label>
+            <select id="highlight-label-pos">
+              <option value="top-left">Top Left</option>
+              <option value="top-right">Top Right</option>
+              <option value="bottom-left">Bottom Left</option>
+              <option value="center">Center</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Show Count Badge</label>
+            <label class="toggle-switch">
+              <input type="checkbox" id="highlight-show-count" checked />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="options-link">
+        <a id="open-options" href="#">⚙ Manage Recipes (Options)</a>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
