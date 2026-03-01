@@ -103,3 +103,167 @@ export type ContentResponse =
   | { type: "DOM_RESULT"; data: Record<string, string | string[]> }
   | { type: "ELEMENT_PICKED"; selector: string }
   | { type: "ERROR"; message: string };
+
+// ═══════════════════════════════════════════════════════════════════════════
+// WORKFLOW ENGINE TYPES
+// ═══════════════════════════════════════════════════════════════════════════
+
+export type NodeType =
+  | "trigger"
+  | "navigate"
+  | "extract"
+  | "condition"
+  | "loop"
+  | "merge"
+  | "custom-js"
+  | "output";
+
+// ─── Node Configs ──────────────────────────────────────────────────────────
+
+export interface TriggerConfig {
+  mode: "manual" | "url-list" | "repeat-last";
+  urls?: string[]; // used when mode = "url-list"
+}
+
+export interface NavigateConfig {
+  url: string;          // supports template: "{{item.href}}", "{{page}}"
+  waitFor?: string;     // CSS selector to wait for after navigation
+  timeoutMs?: number;   // default 8000
+  settleMs?: number;    // extra delay after waitFor resolves (default 300)
+}
+
+export interface ExtractConfig {
+  selectors: SelectorConfig[];
+  prompt?: string;      // LLM extraction prompt (optional)
+  outputVar: string;    // variable name to store results in RunContext
+  linkField?: string;   // selector field containing href, used by Loop
+}
+
+export interface ConditionRule {
+  source: "dom" | "url" | "data";
+  selector?: string;    // CSS selector (when source = "dom")
+  field?: string;       // data path like "items.length" (when source = "data")
+  op: "exists" | "not-exists" | "equals" | "contains" | "gt" | "lt";
+  value?: string | number;
+}
+
+export interface ConditionConfig {
+  rules: ConditionRule[];
+  logic: "and" | "or";
+  // Node has 2 output handles: "true" and "false"
+}
+
+export interface LoopConfig {
+  iterateOver: string;  // template pointing to array, e.g. "{{tier1.items}}"
+  itemVar?: string;     // variable name for current item (default "item")
+  concurrency?: number; // default 1 (sequential), expand later
+}
+
+export interface MergeConfig {
+  sources: string[];    // ["{{item}}", "{{tier2}}"] — deep merge left to right
+  outputVar: string;
+}
+
+export interface CustomJsConfig {
+  code: string;         // runs in content script context
+  outputVar?: string;   // if code returns value, store here
+}
+
+export interface OutputConfig {
+  format: "json";
+  filename?: string;    // supports templates: "{{workflow.name}}-{{runId}}"
+  fields?: string[];    // filter fields to include; empty = all
+  autoExport?: boolean; // auto-export file when done
+}
+
+export type NodeConfig =
+  | TriggerConfig
+  | NavigateConfig
+  | ExtractConfig
+  | ConditionConfig
+  | LoopConfig
+  | MergeConfig
+  | CustomJsConfig
+  | OutputConfig;
+
+// ─── Workflow Graph ────────────────────────────────────────────────────────
+
+export interface WorkflowNode {
+  id: string;
+  type: NodeType;
+  label: string;
+  position: { x: number; y: number };
+  config: NodeConfig;
+}
+
+export interface WorkflowEdge {
+  id: string;
+  source: string;
+  target: string;
+  sourceHandle?: string; // "true" | "false" for condition nodes
+  label?: string;
+}
+
+export interface Workflow {
+  id: string;
+  name: string;
+  description?: string;
+  nodes: WorkflowNode[];
+  edges: WorkflowEdge[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+// ─── Run State ─────────────────────────────────────────────────────────────
+
+export type RunStatus = "running" | "paused" | "done" | "error" | "stopped";
+export type NodeRunStatus = "pending" | "running" | "done" | "error" | "skipped";
+
+export interface RunContext {
+  runId: string;
+  workflowId: string;
+  variables: Record<string, unknown>;
+  status: RunStatus;
+  currentNodeId?: string;
+  logs: RunLogEntry[];
+}
+
+export interface RunLogEntry {
+  timestamp: number;
+  level: "info" | "warn" | "error";
+  nodeId?: string;
+  message: string;
+}
+
+export interface WorkflowRun {
+  runId: string;
+  workflowId: string;
+  workflowName: string;
+  startedAt: number;
+  finishedAt?: number;
+  status: RunStatus;
+  error?: string;
+  itemCount: number;
+}
+
+export interface NodeRunState {
+  runId: string;
+  nodeId: string;
+  status: NodeRunStatus;
+  startedAt?: number;
+  finishedAt?: number;
+  error?: string;
+  output?: unknown;
+}
+
+// ─── Extended Messages ─────────────────────────────────────────────────────
+
+export type WorkflowMessage =
+  | { type: "RUN_WORKFLOW"; workflowId: string }
+  | { type: "STOP_RUN"; runId: string }
+  | { type: "GET_RUN"; runId: string };
+
+export type RunProgressMessage =
+  | { type: "RUN_PROGRESS"; run: WorkflowRun; nodeStates: NodeRunState[] }
+  | { type: "RUN_DONE"; run: WorkflowRun }
+  | { type: "RUN_ERROR"; runId: string; message: string };

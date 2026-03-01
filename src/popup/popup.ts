@@ -16,11 +16,14 @@ import {
   getSettings,
   saveSettings,
 } from "../shared/storage";
+import { mountWorkflowsPanel } from "./WorkflowsPanel";
 
 // ─── Tab switching ────────────────────────────────────────────────────────
 
 const tabs = document.querySelectorAll<HTMLButtonElement>(".tab-btn");
 const contents = document.querySelectorAll<HTMLDivElement>(".tab-content");
+
+let workflowsMounted = false;
 
 tabs.forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -34,6 +37,11 @@ tabs.forEach((btn) => {
     panel.classList.add("active");
     if (target === "results") renderResults();
     if (target === "settings") loadSettings();
+    if (target === "workflows" && !workflowsMounted) {
+      workflowsMounted = true;
+      const root = document.getElementById("workflows-root")!;
+      mountWorkflowsPanel(root);
+    }
   });
 });
 

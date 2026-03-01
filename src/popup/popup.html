@@ -13,6 +13,7 @@
       <nav class="tabs">
         <button class="tab-btn active" data-tab="crawl">Crawl</button>
         <button class="tab-btn" data-tab="results">Results</button>
+        <button class="tab-btn" data-tab="workflows">⚙ Workflows</button>
         <button class="tab-btn" data-tab="settings">Settings</button>
       </nav>
     </header>
@@ -149,6 +150,11 @@
       <div class="options-link">
         <a id="open-options" href="#">⚙ Manage Recipes (Options)</a>
       </div>
+    </div>
+
+    <!-- TAB: WORKFLOWS (React-mounted) -->
+    <div id="tab-workflows" class="tab-content">
+      <div id="workflows-root"></div>
     </div>
   </div>
   <script type="module" src="popup.js"></script>

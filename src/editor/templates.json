@@ -1,0 +1,146 @@
+[
+  {
+    "id": "tpl-2tier-product",
+    "name": "2-Tier Product Crawl",
+    "description": "Crawl a product list page, then visit each product detail page to extract full data.",
+    "nodes": [
+      {
+        "id": "n1",
+        "type": "trigger",
+        "label": "Start",
+        "position": { "x": 200, "y": 50 },
+        "config": { "mode": "manual" }
+      },
+      {
+        "id": "n2",
+        "type": "extract",
+        "label": "List Page",
+        "position": { "x": 200, "y": 160 },
+        "config": {
+          "selectors": [
+            { "name": "href",  "selector": "a.product-link",  "multiple": true },
+            { "name": "title", "selector": "h2.product-name", "multiple": true }
+          ],
+          "outputVar": "tier1",
+          "linkField": "href"
+        }
+      },
+      {
+        "id": "n3",
+        "type": "loop",
+        "label": "Each Product",
+        "position": { "x": 200, "y": 270 },
+        "config": { "iterateOver": "{{tier1}}", "itemVar": "item" }
+      },
+      {
+        "id": "n4",
+        "type": "navigate",
+        "label": "Go to Product",
+        "position": { "x": 200, "y": 380 },
+        "config": { "url": "{{item.href}}", "settleMs": 500 }
+      },
+      {
+        "id": "n5",
+        "type": "extract",
+        "label": "Detail Page",
+        "position": { "x": 200, "y": 490 },
+        "config": {
+          "selectors": [
+            { "name": "price",       "selector": ".product-price",       "multiple": false },
+            { "name": "description", "selector": ".product-description", "multiple": false },
+            { "name": "sku",         "selector": "[data-sku]",           "multiple": false }
+          ],
+          "outputVar": "detail"
+        }
+      },
+      {
+        "id": "n6",
+        "type": "merge",
+        "label": "Combine",
+        "position": { "x": 200, "y": 600 },
+        "config": { "sources": ["{{item}}", "{{detail}}"], "outputVar": "product" }
+      },
+      {
+        "id": "n7",
+        "type": "output",
+        "label": "Export",
+        "position": { "x": 200, "y": 710 },
+        "config": { "format": "json", "autoExport": true }
+      }
+    ],
+    "edges": [
+      { "id": "e1", "source": "n1", "target": "n2" },
+      { "id": "e2", "source": "n2", "target": "n3" },
+      { "id": "e3", "source": "n3", "target": "n4" },
+      { "id": "e4", "source": "n4", "target": "n5" },
+      { "id": "e5", "source": "n5", "target": "n6" },
+      { "id": "e6", "source": "n6", "target": "n7" }
+    ],
+    "createdAt": 0,
+    "updatedAt": 0
+  },
+  {
+    "id": "tpl-paginated-list",
+    "name": "Paginated List Crawl",
+    "description": "Crawl multiple pages by iterating over a URL list, extracting items from each page.",
+    "nodes": [
+      {
+        "id": "n1",
+        "type": "trigger",
+        "label": "URL List",
+        "position": { "x": 200, "y": 50 },
+        "config": {
+          "mode": "url-list",
+          "urls": [
+            "https://example.com/products?page=1",
+            "https://example.com/products?page=2",
+            "https://example.com/products?page=3"
+          ]
+        }
+      },
+      {
+        "id": "n2",
+        "type": "loop",
+        "label": "Each Page URL",
+        "position": { "x": 200, "y": 160 },
+        "config": { "iterateOver": "{{triggerUrls}}", "itemVar": "pageUrl" }
+      },
+      {
+        "id": "n3",
+        "type": "navigate",
+        "label": "Go to Page",
+        "position": { "x": 200, "y": 270 },
+        "config": { "url": "{{pageUrl}}", "waitFor": ".product-list", "settleMs": 500 }
+      },
+      {
+        "id": "n4",
+        "type": "extract",
+        "label": "Extract Items",
+        "position": { "x": 200, "y": 380 },
+        "config": {
+          "selectors": [
+            { "name": "title", "selector": ".product-title", "multiple": true },
+            { "name": "price", "selector": ".product-price", "multiple": true },
+            { "name": "href",  "selector": "a.product-link",  "multiple": true }
+          ],
+          "outputVar": "pageItems"
+        }
+      },
+      {
+        "id": "n5",
+        "type": "output",
+        "label": "Export",
+        "position": { "x": 200, "y": 490 },
+        "config": { "format": "json", "autoExport": true }
+      }
+    ],
+    "edges": [
+      { "id": "e1", "source": "n1", "target": "n2" },
+      { "id": "e2", "source": "n2", "target": "n3" },
+      { "id": "e3", "source": "n3", "target": "n4" },
+      { "id": "e4", "source": "n4", "target": "n5" }
+    ],
+    "createdAt": 0,
+    "updatedAt": 0
+  }
+]

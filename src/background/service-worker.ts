@@ -7,10 +7,13 @@ import type {
   SelectorConfig,
   ContentResponse,
   HighlightStyle,
+  WorkflowMessage,
 } from "../shared/types";
 import { DEFAULT_HIGHLIGHT } from "../shared/types";
 import { getRecipes, getSession, saveSession, getSettings } from "../shared/storage";
 import { GeminiClient } from "../shared/gemini";
+import { IndexedDBAdapter } from "../shared/storage/idb-adapter";
+import { WorkflowRunner } from "./run-engine/WorkflowRunner";
 
 // ─── State ────────────────────────────────────────────────────────────────
 
@@ -18,11 +21,13 @@ let isCrawling = false;
 let stopRequested = false;
 let activeTabId: number | null = null;
 const gemini = new GeminiClient();
+const storage = new IndexedDBAdapter();
+let activeRunner: WorkflowRunner | null = null;
 
 // ─── Message Handler ──────────────────────────────────────────────────────
 
 chrome.runtime.onMessage.addListener(
-  (message: MessageToBackground, _sender, sendResponse) => {
+  (message: MessageToBackground | WorkflowMessage, _sender, sendResponse) => {
     (async () => {
       switch (message.type) {
         case "START_CRAWL":
@@ -41,6 +46,25 @@ chrome.runtime.onMessage.addListener(
         case "EXPORT_DATA": {
           const session = await getSession();
           sendResponse({ items: session?.items ?? [] });
+          break;
+        }
+
+        // ─── Workflow Engine messages ──────────────────────────────────
+        case "RUN_WORKFLOW": {
+          sendResponse({ ok: true, runId: "pending" });
+          await runWorkflow((message as WorkflowMessage & { type: "RUN_WORKFLOW" }).workflowId);
+          break;
+        }
+        case "STOP_RUN": {
+          activeRunner?.stop();
+          sendResponse({ ok: true });
+          break;
+        }
+        case "GET_RUN": {
+          const { runId } = message as WorkflowMessage & { type: "GET_RUN" };
+          const run = await storage.getRun(runId);
+          const nodeStates = await storage.getNodeStates(runId);
+          sendResponse({ run, nodeStates });
           break;
         }
       }
@@ -335,6 +359,38 @@ function clone<T>(obj: T): T {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// ─── Workflow Engine orchestration ────────────────────────────────────────
+
+async function runWorkflow(workflowId: string): Promise<void> {
+  if (activeRunner) {
+    console.warn("[Workflow] A run is already active — stop it first");
+    return;
+  }
+
+  const workflow = await storage.getWorkflow(workflowId);
+  if (!workflow) {
+    broadcast({ type: "RUN_ERROR", runId: "unknown", message: `Workflow ${workflowId} not found` });
+    return;
+  }
+
+  // Get active tab
+  const [tab] = await chrome.tabs.query({ active: true });
+  const tabId = tab?.id ?? activeTabId;
+  if (!tabId) {
+    broadcast({ type: "RUN_ERROR", runId: "unknown", message: "No active tab found" });
+    return;
+  }
+
+  await gemini.init();
+
+  activeRunner = new WorkflowRunner(workflow, tabId, storage, gemini, broadcast);
+  try {
+    await activeRunner.execute();
+  } finally {
+    activeRunner = null;
+  }
 }
 
 chrome.runtime.onInstalled.addListener(() => {
